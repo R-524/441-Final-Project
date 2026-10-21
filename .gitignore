@@ -1,0 +1,8 @@
+.env
+__pycache__/
+.venv/
+data/interactions.csv
+data/games_catalog.csv
+data/.steamspy_next_page
+data/.steamspy_enrich_checkpoint
+data/top_sellers.csv
