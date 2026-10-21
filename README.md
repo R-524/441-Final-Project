@@ -1,7 +1,5 @@
 # Steam Game Recommender (starter)
 
-test
-
 A small educational project that collects game ownership/playtime for a consenting Steam user and recommends games with matching genres. It begins with a transparent content-based scoring baseline; it is not yet a trained collaborative-filtering model.
 
 ## 1. Setup
