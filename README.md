@@ -86,6 +86,40 @@ game has usable features, the content method reports an error. Both methods may
 return fewer than the requested number of games if too few candidates have
 positive scores.
 
+## Prepare a rating pilot
+
+Collect enough games for 30 unowned candidates with usable metadata, then create
+a session. Stop other collectors before preparing the snapshot.
+
+```sh
+python collect_steam_top_sellers.py --limit 100 --country US
+python prepare_ratings.py prepare --participant-id pilot-01 --split train --seed 42 --output-dir data/ratings/pilot-01
+```
+
+The script prompts for the collected SteamID. It selects 10 popular games, 10
+distinct content matches, and 10 random games, then shuffles their presentation
+order. If a source is short, random games fill the gap. It excludes owned games
+and games without names or features, and fails if fewer than 30 are eligible.
+
+Give the participant only `ratings.csv` and `instructions.txt` from that folder.
+They fill `relevance` with 0 (no), 1 (maybe), or 2 (yes), and optionally add notes.
+The sheet hides scores and selection sources. `manifest.json` records those
+separately, along with the seed and hashes of the frozen data under `snapshot/`.
+The snapshot includes only this participant's history, under their alias.
+Session folders are ignored by Git and cannot be overwritten by the command.
+
+After the participant finishes:
+
+```sh
+python prepare_ratings.py export --session data/ratings/pilot-01
+python evaluate.py --data-dir data/ratings/pilot-01/snapshot --labels data/ratings/pilot-01/labels.csv --split train
+```
+
+Export rejects missing/invalid ratings, changed candidates, and modified snapshot
+files. A pilot uses the `train` split; its metrics are development checks, not an
+independent test result. See [the pilot record](docs/pilot.md) for what has actually
+been verified and what still needs participant feedback.
+
 ## Evaluate
 
 First check the evaluator without credentials or network access:
@@ -122,4 +156,5 @@ python -m unittest discover -s tests -v
 ```
 
 Tests cover catalog creation, metadata persistence, repeat collection, enrichment
-resume, recommendation order, ranking metrics, and invalid evaluation splits.
+resume, recommendation order, ranking metrics, invalid evaluation splits,
+reproducible candidate sampling, and completed rating export.

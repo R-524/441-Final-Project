@@ -9,10 +9,13 @@ is an input signal, not a dislike label or a direct measure of satisfaction.
    annotation takes before committing to a recruitment target.
 2. Assign each participant to train, validation, or test before collecting labels.
    Use each participant in only one split. Keep test judgments out of model choices.
-3. Freeze the catalog, history snapshot, and candidate selection procedure. A
-   possible starting point is 30 unowned games per participant: 10 popular,
-   10 high-scoring content recommendations, and 10 random games, deduplicated.
-   Fill duplicates using the same predeclared sampling rule for every user.
+3. Freeze the catalog, history snapshot, and candidate selection procedure with
+   `prepare_ratings.py prepare`. Sampling version 1 takes 10 popular games, then
+   the 10 highest-scoring remaining content matches, then 10 uniformly sampled
+   remaining games. A source with fewer than 10 positive-score candidates is
+   topped up uniformly from the remaining pool, recorded as `random_fill`.
+   All games must be unowned and have a name and usable features. The command
+   rejects a pool smaller than 30 instead of silently changing the experiment.
 4. Show the same game information in random order, without the method, score,
    or chart rank. Ask: "Based on this information and your preferences, would
    you consider trying this game?" Use 0 = no, 1 = maybe, 2 = yes.
@@ -31,6 +34,33 @@ if sharing a de-identified copy, remap user IDs consistently in both files.
 Keep a separate record of consent, card order, sampling seed, collection date,
 country/language, and the frozen data snapshot. Snapshot timestamps record
 collection time, not the time a game was bought or played.
+
+## Pilot workflow
+
+The generated session contains a participant-facing CSV and instructions, a
+private manifest, and a frozen copy of the catalog, best-seller list, and the
+participant's history. The history is remapped to the participant alias; other
+users are not copied. Use one stable alias per person across sessions, and keep
+the identity/split register separately. Different aliases for one person would
+bypass the evaluator's user-overlap check.
+
+Do not give participants the manifest: it contains the sampling source and model
+scores. The pilot sheet presents names, genres, tags, and optional store links.
+Store pages can change and contain popularity cues; record link usage in notes.
+Before the main study, decide whether to use only frozen cards or collect frozen
+descriptions for every candidate. Do not mix these protocols without reporting it.
+
+After all ratings are filled, `prepare_ratings.py export` validates the sheet and
+snapshot hashes and creates a `labels.csv` compatible with `evaluate.py`. Run the
+evaluator against the session's `snapshot/`, not the mutable working data folder.
+The export deliberately refuses incomplete pools. If a participant cannot rate
+every item, keep the original sheet and record that outcome rather than invent
+ratings or silently drop candidates. Decide a missing-data policy after the pilot
+and before collecting the final test set.
+
+Pilot sessions default to `train`. Use `--split train` when evaluating them and do
+not present those results as held-out performance. Do not look at test ratings to
+change sampling, question wording, or model settings.
 
 ## Current comparison
 

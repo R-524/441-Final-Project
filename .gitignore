@@ -8,3 +8,4 @@ data/.steamspy_enrich_checkpoint
 data/top_sellers.csv
 data/labels.csv
 data/reports/
+data/ratings/
