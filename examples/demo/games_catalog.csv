@@ -1,0 +1,8 @@
+appid,name,genres,tags
+1,Puzzle History,Indie,Puzzle|Logic
+2,Action History,Action,Combat
+3,Puzzle Candidate,Indie,Puzzle|Logic
+4,Logic Candidate,Indie,Logic
+5,Action Candidate,Action,Combat
+6,Racing Candidate,Racing,Driving
+7,Strategy Candidate,Strategy,Turn-Based

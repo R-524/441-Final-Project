@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import datetime, timezone
 import json
 import os
 import time
@@ -14,21 +15,8 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 CATALOG = ROOT / "data" / "games_catalog.csv"
-CHECKPOINT = ROOT / "data" / ".steamspy_enrich_checkpoint"
 API_URL = "https://steamspy.com/api.php"
 MIN_INTERVAL = 1.1
-REMOVED_FIELDS = {
-    "owners_estimate", "median_forever_minutes", "median_2weeks_minutes",
-    "ccu", "discount_pct", "tag_votes",
-}
-
-
-def read_progress() -> tuple[int, float]:
-    try:
-        index, last_request = CHECKPOINT.read_text(encoding="utf-8").splitlines()[:2]
-        return max(0, int(index)), float(last_request)
-    except (OSError, ValueError):
-        return 0, 0.0
 
 
 def fetch_details(appid: str) -> dict[str, Any]:
@@ -92,8 +80,6 @@ def update_row(row: dict[str, str], details: dict[str, Any]) -> bool:
         "median_2weeks": "median_2weeks_minutes",
     }
     for source, target in field_mapping.items():
-        if target in REMOVED_FIELDS:
-            continue
         value = details.get(source)
         if value not in (None, "", 0, "0"):
             if row.get(target) in (None, "", "0"):
@@ -108,6 +94,10 @@ def update_row(row: dict[str, str], details: dict[str, Any]) -> bool:
     negative = to_int(row.get("negative"))
     if positive + negative:
         row["positive_pct"] = f"{100 * positive / (positive + negative):.2f}"
+    if tags:
+        row["tag_source"] = "SteamSpy community tags"
+    if genre:
+        row["genre_source"] = "SteamSpy"
     return bool(tags or genre)
 
 
@@ -123,8 +113,9 @@ def save_rows(rows: list[dict[str, str]], fields: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--limit", type=int, help="Enrich this many rows from the saved progress point, for a small preview.")
-    group.add_argument("--all", action="store_true", help="Continue until every catalog row has been checked (this is now the default).")
+    group.add_argument("--limit", type=int, help="Make at most this many detail requests.")
+    group.add_argument("--all", action="store_true", help="Check all pending games (the default).")
+    parser.add_argument("--refresh", action="store_true", help="Recheck previously enriched games, including missing tags.")
     args = parser.parse_args()
     if not CATALOG.exists():
         raise SystemExit(f"Catalog not found: {CATALOG}. Run collect_game_catalog.py first.")
@@ -133,46 +124,49 @@ def main() -> None:
 
     with CATALOG.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        fields = [name for name in (reader.fieldnames or []) if name not in REMOVED_FIELDS]
+        fields = list(reader.fieldnames or [])
         rows = list(reader)
-    rows = [{name: value for name, value in row.items() if name not in REMOVED_FIELDS} for row in rows]
+    for field in (
+        "genres", "tags", "tag_source", "genre_source", "steamspy_checked_utc",
+        "score_rank", "average_forever_minutes", "average_2weeks_minutes",
+        "median_forever_minutes", "median_2weeks_minutes", "positive", "negative", "positive_pct",
+    ):
+        if field not in fields:
+            fields.append(field)
     if not rows:
         raise SystemExit("Catalog contains no game rows.")
 
-    index, last_request = read_progress()
-    stop_at = len(rows) if args.all or args.limit is None else min(len(rows), index + args.limit)
     filled = checked = 0
-
-    while index < stop_at:
-        batch_start = index
-        batch_end = min(stop_at, batch_start + 10)
-        while index < batch_end:
-            row = rows[index]
-            # Do not spend a request if the row already has usable tags.
-            if row.get("tags", "").strip() and row["tags"].strip() != "{}":
-                index += 1
+    last_request = time.time()
+    try:
+        for row in rows:
+            has_tags = row.get("tags", "").strip() not in ("", "{}", "[]", "其他")
+            has_genres = row.get("genres", "").strip() not in ("", "{}", "[]", "其他")
+            fallback = row.get("tag_source", "").startswith(("genre fallback", "fallback ("))
+            if not args.refresh and (
+                row.get("steamspy_checked_utc") or (has_tags and has_genres and not fallback)
+            ):
                 continue
+            if args.limit is not None and checked >= args.limit:
+                break
             wait = MIN_INTERVAL - (time.time() - last_request)
             if wait > 0:
                 time.sleep(wait)
             details = fetch_details(row["appid"])
             last_request = time.time()
             filled += int(update_row(row, details))
+            row["steamspy_checked_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             checked += 1
-            index += 1
-            if checked % 25 == 0:
+            if checked % 10 == 0:
+                save_rows(rows, fields)
                 print(f"Checked {checked} games; found tags/genres for {filled}.")
-
+    finally:
+        # Progress belongs to the AppID row, so catalog reordering cannot skip games.
         save_rows(rows, fields)
-        CHECKPOINT.write_text(f"{index}\n{last_request}", encoding="utf-8")
-        print(f"Progress saved: {index}/{len(rows)} catalog rows checked.")
 
-    remaining_without_tags = sum(
-        not row.get("tags", "").strip() or row["tags"].strip() == "{}"
-        for row in rows[:index]
-    )
+    missing = sum(row.get("tags", "").strip() in ("", "{}", "[]", "其他") for row in rows)
     print(f"Done. Checked {checked} games in this run; tag/genre data found for {filled}.")
-    print(f"Rows checked so far that still have no tags: {remaining_without_tags}.")
+    print(f"Catalog rows without tags: {missing}. Use --refresh to retry checked games.")
 
 
 if __name__ == "__main__":

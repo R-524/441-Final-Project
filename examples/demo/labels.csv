@@ -1,0 +1,6 @@
+user_id,appid,relevance,split
+demo-user,3,2,test
+demo-user,4,2,test
+demo-user,5,1,test
+demo-user,6,0,test
+demo-user,7,0,test
