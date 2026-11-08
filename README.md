@@ -1,83 +1,125 @@
-# Steam Game Recommender (starter)
+# Steam Game Recommender
 
-A small educational project that collects game ownership/playtime for a consenting Steam user and recommends games with matching genres. It begins with a transparent content-based scoring baseline; it is not yet a trained collaborative-filtering model.
+Collect a consenting Steam user's library, build a profile from their playtime
+and game tags, and recommend games they do not own. The current methods are a
+content-based score and a popularity baseline. Model training is still planned.
 
-## 1. Setup
+## Setup
 
-Use Python 3.10+:
+Python 3.10+; no third-party packages are required.
+
+```sh
+python -m venv .venv
+# macOS / Linux
+source .venv/bin/activate
+cp .env.example .env
+```
+
+On Windows PowerShell:
 
 ```powershell
-cd steam_game_recommender
-py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 Copy-Item .env.example .env
 ```
 
-Put your replacement Steam Web API key and your own 64-bit SteamID in `.env`. Do not commit or share that file. The collector reads `.env` automatically, so run:
+Fill in `STEAM_API_KEY` and the participant's 17-digit `STEAM_ID` in `.env`.
+The collector loads this file automatically. Game details must be visible to
+`GetOwnedGames`; only collect libraries from people who agree to participate.
+`.env` and collected user histories are ignored by Git.
 
-```powershell
-& D:\anaconda3\envs\cs441\python.exe .\collect_steam_data.py
+## Collect data and recommend
+
+Start small before fetching the default 1,000 best sellers:
+
+```sh
+python collect_steam_top_sellers.py --limit 30 --country US
+python collect_steam_data.py
+python collect_game_catalog.py
+python enrich_game_tags.py
+python audit_data.py
+python recommend.py --limit 5
+python recommend.py --method popularity --limit 5
 ```
 
-Steam profile game details must be public for `GetOwnedGames` to return the library. Only collect data from people who have agreed to participate. The collector appends records to `data/interactions.csv`; avoid committing that file because it contains personal play history.
+`recommend.py` prompts for the collected SteamID. For scripts, pass `--user-id`.
 
-## 2. Download game catalog data
+- The best-seller collector saves `data/top_sellers.csv` and creates or updates
+  `data/games_catalog.csv`, including tags for newly added games. This is Steam's
+  Top Sellers search list, not a complete store catalog.
+- `collect_steam_data.py` replaces that user's library snapshot in
+  `data/interactions.csv` and preserves other users. Rerunning it does not append
+  duplicate interactions. `snapshot_utc` is collection time, not play-event time.
+- `collect_game_catalog.py` adds owned games missing from the local catalog.
+  It merges local files; it does not download SteamSpy's full catalog. This keeps
+  games outside the best-seller list available when building the user's profile.
+- `enrich_game_tags.py` fetches missing metadata. Progress is stored on each AppID
+  row, so changing catalog order does not skip games. Use `--limit 20` for a small
+  batch or `--refresh` to recheck previously queried games.
+- `audit_data.py` reports aggregate counts, duplicates, and the fraction of played
+  user-game pairs with usable metadata. It does not print SteamIDs.
 
-The collector uses the public SteamSpy API; it does not need your Steam API key. By default, it downloads one page (up to 1,000 games) to check the output:
+Tag requests are spaced at least 1.1 seconds apart. Collectors retry some remote
+errors and save progress. Run only one collector at a time. They use SteamSpy
+first, then Steam store pages/details where supported. Metadata may be missing
+or stale; SteamSpy is a third-party source, not an authoritative player census.
 
-```powershell
-& D:\anaconda3\envs\cs441\python.exe .\collect_game_catalog.py
+The default store language is English to match SteamSpy labels. Existing caches
+are reused; to refetch best-seller metadata after changing language, run:
+
+```sh
+python collect_steam_top_sellers.py --limit 30 --language english --refresh-metadata
 ```
 
-Data is saved to `data/games_catalog.csv`. The collector can continue in chunks, remembering its next page and respecting SteamSpy's roughly one-request-per-minute limit for full-catalog pages:
+Use a consistent language for all data. Changing the language does not translate
+old catalog entries outside the refreshed best-seller list.
 
-```powershell
-# Continue with the next page (up to 1,000 additional games)
-& D:\anaconda3\envs\cs441\python.exe .\collect_game_catalog.py --pages 1
+## Ranking
 
-# Keep fetching until SteamSpy has no more pages; this can take a long time
-& D:\anaconda3\envs\cs441\python.exe .\collect_game_catalog.py --all
+Content scores combine genres/tags with `log(1 + hours)` playtime weights and
+inverse feature-frequency weighting. Owned games are excluded, and results stay
+in score order. The Top Sellers rank is shown as context; it does not reorder
+content recommendations. Popularity ranks unowned catalog entries by the saved
+chart position. Both methods break equal scores by AppID.
+
+Games with missing metadata cannot contribute to a content profile. If no played
+game has usable features, the content method reports an error. Both methods may
+return fewer than the requested number of games if too few candidates have
+positive scores.
+
+## Evaluate
+
+First check the evaluator without credentials or network access:
+
+```sh
+python evaluate.py --data-dir examples/demo --labels examples/demo/labels.csv
 ```
 
-The first `all` pages provide a broad catalog, but may omit detailed genres/tags. Enrich the catalog through SteamSpy's per-game appdetails endpoint:
+The demo uses invented games and ratings to test the pipeline. Its numbers are
+not project results.
 
-```powershell
-# Enrich all remaining catalog rows (default behavior)
-& D:\anaconda3\envs\cs441\python.exe .\enrich_game_tags.py
+For actual evaluation, collect independent interest judgments following
+[the evaluation plan](docs/evaluation.md), then run:
 
-# Optional: just enrich the next 100 rows as a preview
-& D:\anaconda3\envs\cs441\python.exe .\enrich_game_tags.py --limit 100
+```sh
+python evaluate.py --labels data/labels.csv --split validation --k 5
+python evaluate.py --labels data/labels.csv --split test --k 5 --output data/reports/test.json
 ```
 
-The enrichment saves progress every 10 rows and resumes from its checkpoint. SteamSpy permits about one appdetails request per second, so 1,000 games take at least around 17 minutes. The `tags` column contains `|`-separated user-voted tags. Some apps may still have no tag data; the script reports how many remain rather than inventing tags. The recommender uses both tags and genres when available.
+Required label columns: `user_id,appid,relevance,split`. Relevance is 0 (no),
+1 (maybe), or 2 (yes); split is `train`, `validation`, or `test`. Each user must
+belong to one split. Each candidate must be unowned, present in the catalog, and
+rated exactly once. Use at least `k` rated candidates per user.
 
-SteamSpy data is third-party and estimated; it is not Valve's authoritative all-player average. Its catalog is games with ownership data, not literally every Steam app, DLC, demo, or tool. Newly released games may be less reliable.
+The report compares content and popularity on the same judged candidates using
+mean per-user NDCG@k, Precision@k, and judged-pool coverage. Zero-score candidates
+remain in the evaluation pool. These are point estimates; confidence intervals
+and learned-model comparisons are future work. Do not tune methods on test labels.
 
-The recommender automatically uses `games_catalog.csv` when it exists, and otherwise falls back to the hand-curated `data/games.csv`.
+## Tests
 
-## 3. Refresh the Top Sellers search results
-
-The collector pages through Steam's complete Top Sellers search results (the list opened by “See all”), rather than the separate Charts page. It then fetches each game's community tags and genres from SteamSpy and saves rank, AppID, name, genres, tags, and tag source in `data/top_sellers.csv`. The default is 1,000 games:
-
-```powershell
-& D:\anaconda3\envs\cs441\python.exe .\collect_steam_top_sellers.py --country US
+```sh
+python -m unittest discover -s tests -v
 ```
 
-Use `--country CN` for the China store region. You can set another count with `--limit 500`. The public store search and SteamSpy lookup do not use the Steam Web API key. SteamSpy allows roughly one appdetails request per second. If SteamSpy omits user tags, the collector reads popular user-defined tags from the game's Steam store page (Chinese by default; choose `--language english` if preferred). If SteamSpy omits genres, it falls back to Steam's public appdetails endpoint, saving official genres and categories separately. The script saves progress every 20 games and reuses metadata from a previous `top_sellers.csv` run when restarted. It also adds/updates those games and available labels in `games_catalog.csv`, which the recommender reads. If neither tag source has tags, `tags` falls back to genres (or `其他` if no genres are returned); `tag_source` and `genre_source` identify their origins.
-
-## 4. Generate recommendations
-
-```powershell
-python recommend.py
-```
-
-The script builds a weighted profile from the user's playtime and game genres/tags, excludes already-owned games, selects the best-matching candidates, then displays those candidates in their original catalog order. More playtime increases a feature's weight, with logarithmic dampening so one very long game does not dominate.
-
-## Project data and ML concepts
-
-- `interactions.csv` is the user–game interaction table (implicit feedback; playtime is a noisy preference signal, not a direct like/dislike label).
-- `games_catalog.csv` contains collected game metadata and item features (genres and tags); `games.csv` is a small manual fallback.
-- The current model is a content-based baseline. Compare it against popularity recommendations before adding a more complex method.
-- With opt-in data from many users, a next step is implicit matrix factorization/collaborative filtering. Split each user's interactions by time for train/validation/test to avoid using future play history to predict the past.
-
-This starter does not scrape Steam pages or attempt to enumerate other people's profiles. Review Steam's current Web API terms and endpoint documentation before expanding collection.
+Tests cover catalog creation, metadata persistence, repeat collection, enrichment
+resume, recommendation order, ranking metrics, and invalid evaluation splits.

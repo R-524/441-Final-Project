@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -50,7 +51,6 @@ def fetch_owned_games(api_key: str, steam_id: str) -> list[dict]:
         with urlopen(request_url, timeout=30) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace").strip()
         hints = {
             400: "Check that STEAM_ID is your 17-digit SteamID64 and that the API key is copied correctly.",
             401: "Steam rejected authentication. Check the API key in .env.",
@@ -59,7 +59,6 @@ def fetch_owned_games(api_key: str, steam_id: str) -> list[dict]:
         # Do not include request_url: it contains the API key.
         raise RuntimeError(
             f"Steam API returned HTTP {error.code}. {hints.get(error.code, 'Check the Steam API settings.')}"
-            + (f" Response: {detail[:500]}" if detail else "")
         ) from None
     except URLError as error:
         raise RuntimeError(f"Could not connect to the Steam API: {error.reason}") from None
@@ -67,22 +66,33 @@ def fetch_owned_games(api_key: str, steam_id: str) -> list[dict]:
 
 
 def save_interactions(steam_id: str, games: list[dict], output: Path = OUTPUT) -> None:
+    """Replace this user's library snapshot, preserving other users."""
     output.parent.mkdir(parents=True, exist_ok=True)
-    exists = output.exists() and output.stat().st_size > 0
-    with output.open("a", newline="", encoding="utf-8") as handle:
+    rows = {}
+    if output.exists():
+        with output.open(newline="", encoding="utf-8-sig") as handle:
+            for row in csv.DictReader(handle):
+                if row["user_id"] != steam_id:
+                    rows[(row["user_id"], row["appid"])] = row
+    snapshot = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for game in games:
+        appid = str(game["appid"])
+        rows[(steam_id, appid)] = {
+            "user_id": steam_id,
+            "appid": appid,
+            "name": game.get("name", ""),
+            "playtime_forever": game.get("playtime_forever", 0),
+            "snapshot_utc": snapshot,
+        }
+    temp = output.with_suffix(".tmp")
+    with temp.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(
             handle,
-            fieldnames=["user_id", "appid", "name", "playtime_forever"],
+            fieldnames=["user_id", "appid", "name", "playtime_forever", "snapshot_utc"],
         )
-        if not exists:
-            writer.writeheader()
-        for game in games:
-            writer.writerow({
-                "user_id": steam_id,
-                "appid": game["appid"],
-                "name": game.get("name", ""),
-                "playtime_forever": game.get("playtime_forever", 0),
-            })
+        writer.writeheader()
+        writer.writerows(rows.values())
+    temp.replace(output)
 
 
 def main() -> None:

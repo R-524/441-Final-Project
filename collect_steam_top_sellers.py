@@ -259,17 +259,18 @@ def fetch_top_sellers(country: str, limit: int, page_size: int) -> list[dict[str
 
 
 def reorder_catalog(games: list[dict[str, str]]) -> int:
-    if not CATALOG.exists():
-        return 0
-    with CATALOG.open(newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle)
-        fields = list(reader.fieldnames or [])
-        rows = list(reader)
-    for field in ("appid", "name", "genres", "categories", "tags"):
+    fields, rows = [], []
+    if CATALOG.exists():
+        with CATALOG.open(newline="", encoding="utf-8-sig") as handle:
+            reader = csv.DictReader(handle)
+            fields = list(reader.fieldnames or [])
+            rows = list(reader)
+    for field in ("appid", "name", "genres", "categories", "tags", "genre_source", "tag_source"):
         if field not in fields:
             fields.append(field)
     ranks = {game["appid"]: int(game["rank"]) for game in games}
-    rows_by_id = {row.get("appid", ""): row for row in rows}
+    rows_by_id = {row["appid"]: row for row in rows if row.get("appid")}
+    rows = list(rows_by_id.values())
     for game in games:
         row = rows_by_id.get(game["appid"])
         if row is None:
@@ -277,19 +278,19 @@ def reorder_catalog(games: list[dict[str, str]]) -> int:
             row.update({"appid": game["appid"], "name": game["name"]})
             rows.append(row)
             rows_by_id[game["appid"]] = row
-        else:
-            row["name"] = row.get("name") or game["name"]
-            if row.get("genres") in (None, "", "{}"):
-                row["genres"] = game.get("genres", "")
-            if row.get("categories") in (None, "", "{}"):
-                row["categories"] = game.get("categories", "")
-            if row.get("tags") in (None, "", "{}", "其他") or row.get("tags") == row.get("genres"):
-                row["tags"] = game.get("tags", "")
+        row["name"] = row.get("name") or game["name"]
+        for field, source in (("genres", "genre_source"), ("tags", "tag_source")):
+            if game.get(field) and game[field] not in ("{}", "[]", "其他"):
+                row[field] = game[field]
+                row[source] = game.get(source, "")
+        if game.get("categories"):
+            row["categories"] = game["categories"]
     original_position = {row.get("appid", ""): index for index, row in enumerate(rows)}
     rows.sort(key=lambda row: (
         0 if row.get("appid", "") in ranks else 1,
         ranks.get(row.get("appid", ""), original_position.get(row.get("appid", ""), 0)),
     ))
+    CATALOG.parent.mkdir(parents=True, exist_ok=True)
     temp = CATALOG.with_suffix(".tmp")
     with temp.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
@@ -302,7 +303,8 @@ def reorder_catalog(games: list[dict[str, str]]) -> int:
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--country", default="US", help="Two-letter Steam store country code (default: US).")
-    cli.add_argument("--language", default="schinese", help="Steam store tag language (default: schinese).")
+    cli.add_argument("--language", default="english", help="Steam store tag language (default: english).")
+    cli.add_argument("--refresh-metadata", action="store_true", help="Ignore cached labels, for example after changing language.")
     cli.add_argument("--limit", type=int, default=1000, help="Number of ranked sellers to request (default: 1000).")
     cli.add_argument("--page-size", type=int, default=100, help="Games requested per API page (default: 100).")
     args = cli.parse_args()
@@ -313,8 +315,8 @@ def main() -> None:
 
     games = fetch_top_sellers(args.country, args.limit, args.page_size)
     snapshot = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    catalog = catalog_metadata()
-    previous = saved_metadata()
+    catalog = {} if args.refresh_metadata else catalog_metadata()
+    previous = {} if args.refresh_metadata else saved_metadata()
     for game in games:
         old = previous.get(game["appid"], {})
         catalog_row = catalog.get(game["appid"], {})
@@ -408,7 +410,7 @@ def main() -> None:
             if game["genres"].strip():
                 game["tags"], game["tag_source"] = game["genres"], "genre fallback (Steam tags unavailable)"
             else:
-                game["tags"], game["tag_source"] = "其他", "fallback (no tags or genres returned)"
+                game["tags"], game["tag_source"] = "", "fallback (no tags or genres returned)"
 
         newly_checked += 1
         if newly_checked % 20 == 0:
