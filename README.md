@@ -1,8 +1,9 @@
 # Steam Game Recommender
 
 Collect a consenting Steam user's library, build a profile from their playtime
-and game tags, and recommend games they do not own. The current methods are a
-content-based score and a popularity baseline. Model training is still planned.
+and game tags, and recommend games they do not own. The project includes two
+fixed baselines (content and Steam Top Sellers) and a learned three-class
+softmax logistic ranker trained on human interest ratings.
 
 ## Setup
 
@@ -148,6 +149,35 @@ The report compares content and popularity on the same judged candidates using
 mean per-user NDCG@k, Precision@k, and judged-pool coverage. Zero-score candidates
 remain in the evaluation pool. These are point estimates; confidence intervals
 and learned-model comparisons are future work. Do not tune methods on test labels.
+
+## Train a learned model and evaluate once on held-out users
+
+Create one rating session for each consenting participant, assigning that
+participant to exactly one split before collecting labels. Complete and export
+each sheet with `prepare_ratings.py export --session ...`. Keep all session
+folders under `data/ratings/`; the runner verifies frozen snapshot hashes,
+split assignment, candidate eligibility, and labels before training.
+
+```powershell
+python train_model.py --sessions-dir data/ratings --k 5
+```
+
+This fits a multinomial logistic (softmax) model using train participants,
+selects L2 regularization on validation NDCG@5, refits on train plus validation,
+then evaluates test participants once. It compares the learned ranker with
+content and popularity on the same rated candidates. The report includes
+per-user-averaged NDCG@5 and Precision@5 and 95% user-bootstrap intervals when
+the test split has at least two users. It also saves model weights to
+`data/reports/learned_model.json`. Features are within-participant content and
+popularity score percentiles, overlap with played-game genres/tags, log total
+history hours, and log candidate feature count. The ranking score is expected
+relevance, `P(1) + 2*P(2)`.
+
+The runner needs completed human labels in all three splits. It does not create
+ratings, and no real metrics exist until it has run on collected labels. Aim
+for multiple independent participants in every split; a split with one test
+user has no useful population-level confidence interval. See
+[`docs/evaluation.md`](docs/evaluation.md) for collection and interpretation.
 
 ## Tests
 
