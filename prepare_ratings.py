@@ -14,7 +14,7 @@ from pathlib import Path
 from recommend import game_features, popularity_scores, read_csv, score_games
 
 ROOT = Path(__file__).resolve().parent
-RATING_FIELDS = ["order", "appid", "name", "genres", "tags", "store_url", "relevance", "notes"]
+RATING_FIELDS = ["order", "appid", "name", "genres", "store_url", "relevance", "notes"]
 SNAPSHOT_FILES = ("games_catalog.csv", "interactions.csv", "top_sellers.csv")
 
 
@@ -63,7 +63,7 @@ def select_candidates(games, history, sellers, per_source=10, seed=42):
 def rating_row(game, order):
     return {
         "order": str(order), "appid": game["appid"], "name": game["name"],
-        "genres": game.get("genres", ""), "tags": game.get("tags", ""),
+        "genres": game.get("genres", ""),
         "store_url": f"https://store.steampowered.com/app/{game['appid']}/",
         "relevance": "", "notes": "",
     }
@@ -116,7 +116,7 @@ def prepare_session(data_dir, output_dir, user_id, participant_id, split="train"
         "Based on the information provided and your preferences, would you consider trying each game?\n"
         "Fill only relevance and notes in ratings.csv, following the displayed order.\n"
         "0 = no, 1 = maybe, 2 = yes. Leave relevance blank if you cannot judge, and explain in notes.\n"
-        "Use the name, genres and tags shown. Store links are optional for this pilot; if you open one,\n"
+        "Use the name and genres shown. Store links are optional for this pilot; if you open one,\n"
         "record that in notes. Store pages may change or show popularity cues.\n"
         "Record total time spent and any confusing questions separately.\n"
         "Do not inspect manifest.json before rating; it contains recommendation sources and scores.\n",

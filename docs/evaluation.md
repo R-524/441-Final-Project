@@ -45,7 +45,8 @@ the identity/split register separately. Different aliases for one person would
 bypass the evaluator's user-overlap check.
 
 Do not give participants the manifest: it contains the sampling source and model
-scores. The pilot sheet presents names, genres, tags, and optional store links.
+scores. The pilot sheet presents names, genres, and optional store links. Tags
+remain internal model features but are hidden to keep the rating sheet compact.
 Store pages can change and contain popularity cues; record link usage in notes.
 Before the main study, decide whether to use only frozen cards or collect frozen
 descriptions for every candidate. Do not mix these protocols without reporting it.
