@@ -1,0 +1,24 @@
+{
+  "features": [
+    "content_score",
+    "feature_overlap",
+    "log_history_hours",
+    "feature_count"
+  ],
+  "source_split_seed": 42,
+  "source_split_manifest_sha256": "2645b0771621fa4cc6c34e171f4e026429481885df743a2b8e2aefcbd0e572dc",
+  "catalog_sha256": "a56daeb097f63ad7284b836ae91f484af89b6a81bd868705ea1f92d4ca721509",
+  "metadata_policy": "fixed_retrospective_snapshot",
+  "popularity_included": false,
+  "target_playtime_included": false,
+  "within_user_percentile_applied": false,
+  "holdout_processed": false,
+  "sample_counts": {
+    "train": 94,
+    "validation": 20
+  },
+  "feature_file_sha256": {
+    "train_features.csv": "da7a3d50917b204b5b1e0414a07f7ae2514f14e9beb8135e24697d38eb008d7d",
+    "validation_features.csv": "88df64ee72403077da5f41fb314abbecd0d3ed7ab4635e2d0bb1fefa6933938f"
+  }
+}

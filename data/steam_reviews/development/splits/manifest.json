@@ -1,0 +1,41 @@
+{
+  "random_seed": 42,
+  "split_method": "stratified_user_level",
+  "task": "binary_steam_review_preference",
+  "test_status": "provisional_pilot_holdout",
+  "source_sha256": {
+    "histories.csv": "e4a99facfbcd1d69c94080f4066222579346016d128a535adc8af2ab9a691e60",
+    "targets.csv": "9cd322c7c6e9975f49ad7cec9fe0eec088a543d06d3cb3467dfc883c51578aef"
+  },
+  "statistics": {
+    "train": {
+      "users": 94,
+      "history_rows": 101,
+      "target_rows": 94,
+      "positive": 70,
+      "negative": 24
+    },
+    "validation": {
+      "users": 20,
+      "history_rows": 20,
+      "target_rows": 20,
+      "positive": 15,
+      "negative": 5
+    },
+    "holdout_test": {
+      "users": 20,
+      "history_rows": 20,
+      "target_rows": 20,
+      "positive": 15,
+      "negative": 5
+    }
+  },
+  "split_file_sha256": {
+    "holdout_test/histories.csv": "49be895073fa59c5187cb7ec56e7e8c39e618e55848ea2f0b0415a8f2aab3cdb",
+    "holdout_test/targets.csv": "745da7c846fc5c0151a8d67107d51b0ff17ca5a4d32de595a305067aa1dc2044",
+    "train/histories.csv": "4fc0f19618f5c8bbe21567f5b1953a434ee63bf38c3ca50b10cea0ab2c735e4a",
+    "train/targets.csv": "9582c68aa916caa905f31358849fe7be73bebb04f6557198dc1e43655022466f",
+    "validation/histories.csv": "6742dbaab0ce6a5339924dd7de7fb4e3301ef9338b7403c708c9866d45e05a78",
+    "validation/targets.csv": "7527d90d350d8385f5eb116117d02eb4f3de13c5540e473166cb1fc560340786"
+  }
+}
