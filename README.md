@@ -179,6 +179,49 @@ for multiple independent participants in every split; a split with one test
 user has no useful population-level confidence interval. See
 [`docs/evaluation.md`](docs/evaluation.md) for collection and interpretation.
 
+## Extra training data: UCSD Steam libraries
+
+The UCSD Steam dataset (McAuley Lab) has full owned-game libraries with playtime
+for about 88,000 users. We use it for training only; it is an existing research
+dataset, so it is never used as the final test set.
+
+Download both files into `data/ucsd/` (ignored by Git):
+
+- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/australian_users_items.json.gz>
+- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/steam_games.json.gz>
+
+```sh
+python build_ucsd_training.py
+pip install -r requirements.txt
+python train_ucsd.py
+python train_ucsd.py --drop feature_count --output results/ucsd/ucsd_results_no_feature_count.json
+```
+
+`build_ucsd_training.py` hides 20% of each user's played games (users with at
+least 5 played games that have tags). Hidden games played at least 10 hours are
+positives; unowned games, sampled in proportion to ownership, are negatives
+(2 per positive). Features are computed from the remaining history with the same
+formula as `recommend.py`: `content_score`, its within-user percentile
+`content_pct`, `feature_overlap`, `log_history_hours` and `feature_count`.
+Popularity is excluded. The output (`data/ucsd/ucsd_training.csv`) is
+deterministic for a given seed; its hash and counts are in
+`results/ucsd/ucsd_training.manifest.json`.
+
+`train_ucsd.py` splits users 70/15/15, tunes logistic regression (C) and a
+random forest (max depth) on validation AUC, refits on train+validation and
+evaluates the test users once. It reports ROC-AUC, AP, per-user NDCG@5 and
+bootstrap 95% intervals for per-user NDCG@5 differences. Results are in
+`results/ucsd/`.
+
+These labels are a proxy ("played a hidden game for a long time" vs. "does not
+own it"), not interest ratings. Pooled AUC also penalises the raw content score,
+whose scale differs between users; per-user NDCG@5 is the relevant ranking
+metric. The data dates from around 2017, so tags may differ from current
+SteamSpy tags.
+
+Please cite the dataset authors as listed on
+<https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data>.
+
 ## Tests
 
 ```sh

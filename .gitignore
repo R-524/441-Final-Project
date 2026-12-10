@@ -9,3 +9,6 @@ data/top_sellers.csv
 data/labels.csv
 data/reports/
 data/ratings/
+
+# UCSD Steam data and generated training rows (download/regenerate; see README)
+data/ucsd/
