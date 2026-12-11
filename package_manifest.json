@@ -1,0 +1,27 @@
+{
+  "task": "binary_steam_review_preference",
+  "train_samples": 94,
+  "validation_samples": 20,
+  "holdout_included": false,
+  "raw_database_included": false,
+  "sha256": {
+    "collect_steam_reviews.py": "d2fe99ad30d8cd776ad624454580cfaba03e37f5afed148472e275a54de430ec",
+    "recommend.py": "9e9d592b9691efad93896638648f6796c6708488b234ce274da83ab08e9ae020",
+    "data/steam_reviews/games_catalog.csv": "a56daeb097f63ad7284b836ae91f484af89b6a81bd868705ea1f92d4ca721509",
+    "data/steam_reviews/top_sellers.csv": "5a6ae5814770bd1b16d3452d89545e28274d31ada86143dce2d90cbecb3b37c7",
+    "data/steam_reviews/development/splits/manifest.json": "2645b0771621fa4cc6c34e171f4e026429481885df743a2b8e2aefcbd0e572dc",
+    "data/steam_reviews/development/splits/train/histories.csv": "4fc0f19618f5c8bbe21567f5b1953a434ee63bf38c3ca50b10cea0ab2c735e4a",
+    "data/steam_reviews/development/splits/train/targets.csv": "9582c68aa916caa905f31358849fe7be73bebb04f6557198dc1e43655022466f",
+    "data/steam_reviews/development/splits/validation/histories.csv": "6742dbaab0ce6a5339924dd7de7fb4e3301ef9338b7403c708c9866d45e05a78",
+    "data/steam_reviews/development/splits/validation/targets.csv": "7527d90d350d8385f5eb116117d02eb4f3de13c5540e473166cb1fc560340786",
+    "data/steam_reviews/development/features/manifest.json": "86dbedd19e80a4fb018a781d148c73c91af4ca8ce29d5a871aeec8075ebfc972",
+    "data/steam_reviews/development/features/train_features.csv": "da7a3d50917b204b5b1e0414a07f7ae2514f14e9beb8135e24697d38eb008d7d",
+    "data/steam_reviews/development/features/validation_features.csv": "88df64ee72403077da5f41fb314abbecd0d3ed7ab4635e2d0bb1fefa6933938f",
+    "data/steam_reviews/development/experiments/logistic_validation.json": "eb7619ab4d57afa8777ecdd389da534d13880a0682509ae36774056a83fd48e4",
+    "data/steam_reviews/development/experiments/random_forest_validation.json": "445d0b7396cad44e3d25304fbb79146b951ef0d332c06368a523eed0d8699ce2",
+    "data/steam_reviews/development/experiments/run_random_forest.py": "21a8fd821d690a72b0e95e756728cee93619d9aa6757be52bdfccf681dd25beb",
+    "CS441_Data_Handoff.md": "3d24ac33a7d7e9243092325582b4592b7a34b685d7e45c4bed8a904c157db47b",
+    "requirements-handoff.txt": "fb8dcff23f008dac8a87a971a68c0f0f152862233612ad708d295b06579a3d30",
+    "reproduce_development.py": "0ebf6e52ccdba3188b1be0df298cc8284c2918188820f48464a60b586458b935"
+  }
+}

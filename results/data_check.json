@@ -1,0 +1,71 @@
+{
+  "catalog": {
+    "games": 30,
+    "empty_genres": 0,
+    "empty_tags": 0,
+    "empty_categories": 30,
+    "tag_sources": {
+      "SteamSpy community tags": 19,
+      "Steam store popular tags (english)": 10,
+      "genre fallback (Steam tags unavailable)": 1
+    },
+    "games_with_fewer_than_10_features": {
+      "Attack on Titan 3 / A.O.T. 3": 1,
+      "STAGE TOUR": 7
+    },
+    "top_sellers_match_catalog": true,
+    "top_sellers_snapshot_utc": [
+      "2026-12-09T23:24:54+00:00"
+    ]
+  },
+  "splits": {
+    "train": {
+      "users": 94,
+      "history_rows": 101,
+      "target_rows": 94,
+      "positive": 70,
+      "negative": 24,
+      "history_games_per_user": {
+        "1": 87,
+        "2": 7
+      },
+      "history_playtime_hours": {
+        "min": 0.16666666666666666,
+        "median": 51.083333333333336,
+        "max": 5460.3
+      },
+      "date_range_utc": [
+        "2026-03-10",
+        "2026-12-10"
+      ],
+      "target_games": 23
+    },
+    "validation": {
+      "users": 20,
+      "history_rows": 20,
+      "target_rows": 20,
+      "positive": 15,
+      "negative": 5,
+      "history_games_per_user": {
+        "1": 20
+      },
+      "history_playtime_hours": {
+        "min": 0.8833333333333333,
+        "median": 107.35,
+        "max": 647.8
+      },
+      "date_range_utc": [
+        "2026-04-29",
+        "2026-12-09"
+      ],
+      "target_games": 14
+    }
+  },
+  "holdout": {
+    "status": "not in repository; expected SHA-256 listed in splits/manifest.json"
+  },
+  "user_overlap": {
+    "train & validation": 0
+  },
+  "problems": []
+}

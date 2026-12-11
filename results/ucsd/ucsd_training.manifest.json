@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "users": "data/ucsd/australian_users_items.json.gz",
+    "games": "data/ucsd/steam_games.json.gz",
+    "output": "data/ucsd/ucsd_training.csv",
+    "manifest": "results/ucsd/ucsd_training.manifest.json",
+    "min_played": "5",
+    "target_fraction": "0.2",
+    "pos_hours": "10.0",
+    "neg_per_pos": "2",
+    "negatives": "popular",
+    "max_users": "0",
+    "seed": "42"
+  },
+  "stats": {
+    "users_without_positive": 10165,
+    "users": 48245,
+    "positives": 168762,
+    "negatives": 337524,
+    "skipped_users": 29216,
+    "catalog_games": 31994
+  },
+  "sha256": "71b446b755dc1b5d6d7efa25d5ac82419b1b8de287b0a4061a41d75fcb2f2946"
+}

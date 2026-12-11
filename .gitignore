@@ -9,3 +9,9 @@ data/top_sellers.csv
 data/labels.csv
 data/reports/
 data/ratings/
+
+# Locally collected Steam review data
+/data/steam_reviews/
+
+# UCSD Steam data and generated training rows (download/regenerate; see README)
+data/ucsd/
