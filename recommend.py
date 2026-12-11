@@ -24,7 +24,19 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 def score_games(
     interactions: list[dict[str, str]], games: list[dict[str, str]]
 ) -> dict[str, float]:
-    """Score the catalog from one user's history; zero means no feature overlap."""
+    """Score catalog games from playtime-weighted genre/tag preferences."""
+    profile = build_user_profile(interactions, games)
+    game_by_id = {row["appid"]: row for row in games}
+    return {
+        appid: sum(profile.get(feature, 0.0) for feature in game_features(game))
+        for appid, game in game_by_id.items()
+    }
+
+
+def build_user_profile(
+    interactions: list[dict[str, str]], games: list[dict[str, str]]
+) -> dict[str, float]:
+    """Build a user profile weighted by log playtime and inverse feature frequency."""
     game_by_id = {row["appid"]: row for row in games}
     profile: defaultdict[str, float] = defaultdict(float)
     feature_frequency: defaultdict[str, int] = defaultdict(int)
@@ -48,10 +60,7 @@ def score_games(
 
     if not profile:
         raise ValueError("No usable metadata for played games. Run collect_game_catalog.py and enrich_game_tags.py.")
-    return {
-        appid: sum(profile[feature] for feature in game_features(game))
-        for appid, game in game_by_id.items()
-    }
+    return dict(profile)
 
 
 def popularity_scores(sellers: list[dict[str, str]]) -> dict[str, float]:
@@ -62,6 +71,58 @@ def popularity_scores(sellers: list[dict[str, str]]) -> dict[str, float]:
             raise ValueError("Top Sellers ranks must be positive.")
         scores[row["appid"]] = 1.0 / rank
     return scores
+
+
+def score_candidate_set(
+    interactions: list[dict[str, str]],
+    games: list[dict[str, str]],
+    sellers: list[dict[str, str]],
+    candidate_appids,
+    method: str,
+) -> dict[str, float]:
+    """Score one fixed candidate set; unranked items receive a zero score."""
+    candidate_ids = list(dict.fromkeys(candidate_appids))
+    if method == "content":
+        all_scores = score_games(interactions, games)
+    elif method == "popularity":
+        all_scores = popularity_scores(sellers)
+    else:
+        raise ValueError(f"Unknown method: {method}")
+    return {appid: all_scores.get(appid, 0.0) for appid in candidate_ids}
+
+
+def content_match_reasons(
+    interactions: list[dict[str, str]],
+    target: dict[str, str],
+    games: list[dict[str, str]],
+    limit: int = 3,
+) -> list[str]:
+    """Return the strongest shared genres/tags explaining a content score."""
+    if limit < 1:
+        raise ValueError("limit must be positive.")
+    profile = build_user_profile(interactions, games)
+    target_features = set(game_features(target))
+    labels: dict[str, set[tuple[str, str]]] = {}
+    for field, kind in (("genres", "genre"), ("tags", "tag")):
+        for raw in (target.get(field) or "").replace(";", "|").split("|"):
+            value = raw.strip()
+            key = value.lower()
+            if value and key in target_features:
+                labels.setdefault(key, set()).add((kind, value))
+    ranked = sorted(
+        (feature for feature in target_features if profile.get(feature, 0.0) > 0),
+        key=lambda feature: (-profile[feature], feature),
+    )[:limit]
+    reasons = []
+    for feature in ranked:
+        descriptions = sorted(labels.get(feature, ()))
+        if descriptions:
+            kinds = {kind for kind, _ in descriptions}
+            kind = "genre/tag" if len(kinds) > 1 else next(iter(kinds))
+            reasons.append(f"{kind}: {descriptions[0][1]}")
+        else:
+            reasons.append(f"tag/category: {feature}")
+    return reasons
 
 
 def recommend(
@@ -121,10 +182,19 @@ def main() -> None:
     sellers = {}
     if TOP_SELLERS_FILE.exists():
         sellers = {row["appid"]: row["rank"] for row in read_csv(TOP_SELLERS_FILE) if row.get("appid") and row.get("rank")}
+    history = []
+    catalog = []
+    if args.method == "content":
+        history = [row for row in read_csv(INTERACTIONS_FILE) if row["user_id"] == user_id]
+        catalog = read_csv(CATALOG_FILE if CATALOG_FILE.exists() else GAMES_FILE)
     for rank, (game, score) in enumerate(results, 1):
         chart_rank = sellers.get(game["appid"])
         chart_label = f", Steam Top Sellers #{chart_rank}" if chart_rank else ", not in current Top Sellers snapshot"
         print(f"{rank:>2}. {game['name']} (AppID {game['appid']}, {args.method} score {score:.3f}{chart_label})")
+        if args.method == "content":
+            reasons = content_match_reasons(history, game, catalog)
+            if reasons:
+                print(f"    Match: {', '.join(reasons)}")
 
 
 if __name__ == "__main__":
