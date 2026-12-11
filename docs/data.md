@@ -8,10 +8,34 @@ Run `python check_review_data.py` to repeat every check below; it writes
 
 | Dataset | Source | Role | In this repository |
 | --- | --- | --- | --- |
-| Steam reviews (30 games) | Steam `IUserReviewsService/GetAppReviews`, collected by us | Secondary task: predict whether a user's next review is positive | Train and validation splits only |
-| Game catalog and Top Sellers | SteamSpy and Steam store pages, US store, English | Genres and tags for all features | Yes |
-| UCSD Steam libraries | McAuley Lab research dataset | Extra training data only; never a test set | Branch `ucsd-training`; raw files are downloaded, not committed |
-| Interest ratings (0/1/2) | Our participants, via `prepare_ratings.py` | Main training and final test data | Not yet collected; kept local under `data/ratings/` |
+| Steam reviews (30 games) | Steam `IUserReviewsService/GetAppReviews`, collected by us | **Final test set** for recommendation (see below); also the original review-sentiment task | Train and validation splits only |
+| Game catalog and Top Sellers | SteamSpy and Steam store pages, US store, English | Genres and tags for all features; popularity baseline | Yes |
+| UCSD Steam libraries | McAuley Lab research dataset | Training and validation of the learned models; never a test set | Raw files are downloaded, not committed |
+| Interest ratings (0/1/2) | Planned participants, via `prepare_ratings.py` | Planned in the proposal; not collected (the team chose not to recruit participants) | No |
+
+## Final train / validation / test data
+
+| Use | Data | Users | Rows | Defined in |
+| --- | --- | ---: | ---: | --- |
+| Train | UCSD libraries, 70% of users | 33,771 | 355,014 | `train_ucsd.py`, seed 42 |
+| Validation (choose C and tree depth) | UCSD libraries, 15% of users | 7,237 | 75,327 | `train_ucsd.py`, seed 42 |
+| Test (UCSD, development check only) | UCSD libraries, 15% of users | 7,237 | 75,945 | `train_ucsd.py`, seed 42 |
+| **Final test** | Review users whose target review is positive (train 70 + validation 15) | **85** | 85 targets, 2,461 candidates | `eval_review_ranking.py` |
+
+UCSD rows come from `build_ucsd_training.py` (48,245 eligible users, seed 42;
+counts and data hash in `results/ucsd/ucsd_training.manifest.json`). The final
+test design and results are in [review_ranking.md](review_ranking.md). If the
+review holdout files are added, its positive-target users join the final test
+automatically.
+
+Overlap between training and final test users cannot be checked user by user:
+UCSD identifies users by their 2017 Steam profile, while review users are HMAC
+pseudonyms whose key is not shared. The two sets come from different years,
+different collection methods (full libraries vs. reviews of 30 games on the
+December 2026 Top Sellers list) and different labels, so a shared user would not reveal any
+test answer. Within the UCSD data, train, validation and test users are
+disjoint by construction; within the review data, train and validation users are
+disjoint (checked below).
 
 ## Files
 
@@ -82,7 +106,7 @@ collection, never filled in. The raw database and the script that turns clean
 reviews into splits are held by the data collector and are not yet in the
 repository, so the steps above cannot be rerun from raw data here.
 
-## Splits (checked)
+## Review splits (checked)
 
 | Split | Users | History rows | Positive | Negative | Dates (UTC) |
 | --- | ---: | ---: | ---: | ---: | --- |
