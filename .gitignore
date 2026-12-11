@@ -12,3 +12,6 @@ data/ratings/
 
 # Locally collected Steam review data
 /data/steam_reviews/
+
+# UCSD Steam data (download/regenerate; see ucsd-training branch)
+data/ucsd/
