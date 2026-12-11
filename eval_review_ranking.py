@@ -153,30 +153,40 @@ def main() -> None:
     per_user = pd.DataFrame(per_user)
 
     ndcg = f"ndcg@{args.k}"
-    summary = {m: {metric: float(per_user[f"{m}_{metric}"].mean()) for metric in (f"hit@{args.k}", ndcg, "mrr")}
-               for m in METHODS}
     pairs = [("content", "popularity"), ("logistic_regression", "popularity"), ("random_forest", "popularity"),
              ("logistic_regression", "content"), ("random_forest", "content"),
              ("random_forest", "logistic_regression"), ("popularity", "random"), ("content", "random")]
-    comparisons = {f"{a} - {b}": compare(per_user[f"{a}_{ndcg}"], per_user[f"{b}_{ndcg}"], args.seed)
-                   for a, b in pairs}
+
+    def summarize(users: pd.DataFrame) -> dict:
+        return {
+            "users": len(users),
+            "test": {m: {metric: float(users[f"{m}_{metric}"].mean()) for metric in (f"hit@{args.k}", ndcg, "mrr")}
+                     for m in METHODS},
+            f"paired_{ndcg}": {f"{a} - {b}": compare(users[f"{a}_{ndcg}"], users[f"{b}_{ndcg}"], args.seed)
+                               for a, b in pairs},
+        }
+
+    groups = {"all": per_user}
+    if (per_user.split == "holdout_test").any():
+        groups["holdout_only"] = per_user[per_user.split == "holdout_test"]
     report = {
         "test_set": {"users": len(per_user), "by_split": per_user.split.value_counts().to_dict(),
                      "candidates_per_user": per_user.candidates.value_counts().sort_index().to_dict(),
                      "target_games": int(per_user.target_appid.nunique())},
-        "features": FEATURES, "training": training, "test": summary,
-        f"paired_{ndcg}": comparisons,
+        "features": FEATURES, "training": training,
+        "results": {name: summarize(users) for name, users in groups.items()},
     }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "results.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     per_user.drop(columns="user_id").to_csv(args.output_dir / "per_user.csv", index=False)
 
-    print(f"{'method':22s} {'hit@' + str(args.k):>7s} {ndcg:>7s} {'mrr':>7s}")
-    for m, v in summary.items():
-        print(f"{m:22s} {v[f'hit@{args.k}']:7.3f} {v[ndcg]:7.3f} {v['mrr']:7.3f}")
-    print()
-    for name, c in comparisons.items():
-        print(f"{name:42s} {c['mean_diff']:+.3f} [{c['ci95'][0]:+.3f}, {c['ci95'][1]:+.3f}] p={c['wilcoxon_p']:.3g}")
+    for name, result in report["results"].items():
+        print(f"\n== {name} ({result['users']} users)")
+        print(f"{'method':22s} {'hit@' + str(args.k):>7s} {ndcg:>7s} {'mrr':>7s}")
+        for m, v in result["test"].items():
+            print(f"{m:22s} {v[f'hit@{args.k}']:7.3f} {v[ndcg]:7.3f} {v['mrr']:7.3f}")
+        for pair, c in result[f"paired_{ndcg}"].items():
+            print(f"{pair:42s} {c['mean_diff']:+.3f} [{c['ci95'][0]:+.3f}, {c['ci95'][1]:+.3f}] p={c['wilcoxon_p']:.3g}")
 
 
 if __name__ == "__main__":

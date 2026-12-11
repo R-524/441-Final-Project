@@ -59,13 +59,36 @@
         "2026-12-09"
       ],
       "target_games": 14
+    },
+    "holdout_test": {
+      "users": 20,
+      "history_rows": 20,
+      "target_rows": 20,
+      "positive": 15,
+      "negative": 5,
+      "history_games_per_user": {
+        "1": 20
+      },
+      "history_playtime_hours": {
+        "min": 0.9333333333333333,
+        "median": 19.716666666666665,
+        "max": 1709.8833333333334
+      },
+      "date_range_utc": [
+        "2026-10-01",
+        "2026-12-09"
+      ],
+      "target_games": 9
     }
   },
   "holdout": {
-    "status": "not in repository; expected SHA-256 listed in splits/manifest.json"
+    "histories.csv": "sha256 matches manifest",
+    "targets.csv": "sha256 matches manifest"
   },
   "user_overlap": {
-    "train & validation": 0
+    "train & validation": 0,
+    "train & holdout_test": 0,
+    "validation & holdout_test": 0
   },
   "problems": []
 }
