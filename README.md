@@ -1,20 +1,85 @@
 # Steam Game Recommender
 
-Collect a consenting Steam user's library, build a profile from their playtime
-and game tags, and recommend games they do not own. The project includes two
-fixed baselines (content and Steam Top Sellers) and learned Logistic Regression
-and Random Forest models trained on UCSD Steam library data. The final offline
-recommendation evaluation uses the held-out Steam review protocol described in
-[`docs/review_ranking.md`](docs/review_ranking.md).
+Can play history rank a player's next positively reviewed game above other candidates? We trained logistic regression and a random forest on UCSD Steam libraries, then evaluated them on reviews our team collected directly from Steam. Each of 100 users had one later positive review and 28 or 29 candidate games.
 
-## Setup
+Steam Top Sellers retrieved 25 targets in the top five (mean NDCG@5 0.179). The random forest retrieved 20 (0.131). Seven hits were shared. The paired 95% interval for the forest minus popularity was −0.131 to +0.037. The chart snapshot postdates most reviews. The [evaluation protocol](docs/review_ranking.md) and [paired analysis](docs/paired_ranking_analysis.md) cover the 15-user holdout subset and limitations.
 
-Python 3.10+; no third-party packages are required.
+## Reproduce the published tables and figure
+
+From the repository root, use Python 3.12 and install the evaluation dependencies:
 
 ```sh
-python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
+python3.12 -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python analyze_review_outcomes.py
+```
+
+This reads the [saved per-user rankings](results/review_ranking/per_user.csv) and writes the [metric table](results/review_ranking/metric_summary.csv) and [hit overlap figure](results/review_ranking/top5_overlap.png). It runs offline after setup. The [data notes](docs/data.md) document collection and filtering.
+
+## Retrain and evaluate from raw data
+
+The UCSD Steam dataset (McAuley Lab) has full owned-game libraries with playtime
+for about 88,000 users. We use it for training only; it is an existing research
+dataset, so it is never used as the final test set.
+
+Download both files into `data/ucsd/` (ignored by Git):
+
+- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/australian_users_items.json.gz>
+- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/steam_games.json.gz>
+
+```sh
+python build_ucsd_training.py
+python eval_review_ranking.py
+python analyze_review_outcomes.py
+
+# Optional UCSD development experiments
+python train_ucsd.py
+python train_ucsd.py --drop feature_count --output results/ucsd/ucsd_results_no_feature_count.json
+```
+
+`build_ucsd_training.py` hides 20% of each user's played games (users with at
+least 5 played games that have tags). Hidden games played at least 10 hours are
+positives; unowned games, sampled in proportion to ownership, are negatives
+(2 per positive). Features are computed from the remaining history with the same
+formula as `recommend.py`: `content_score`, its within-user percentile
+`content_pct`, `feature_overlap`, `log_history_hours` and `feature_count`.
+Popularity is excluded. The output (`data/ucsd/ucsd_training.csv`) is
+deterministic for a given seed; its hash and counts are in
+`results/ucsd/ucsd_training.manifest.json`.
+
+`train_ucsd.py` splits users 70/15/15, tunes logistic regression (C) and a
+random forest (max depth) on validation AUC, refits on train+validation and
+evaluates the test users once. It reports ROC-AUC, AP, per-user NDCG@5 (averaging relevance across tied scores) and
+bootstrap 95% intervals for per-user NDCG@5 differences. Results are in
+`results/ucsd/`.
+
+Dropping the candidate feature count lowered random-forest NDCG@5 on the UCSD development test from 0.7672 to 0.7648. Logistic regression moved from 0.7625 to 0.7607. These are within-UCSD comparisons. The 100-user review experiment selects its own configuration using UCSD validation AUC and uses three features: content percentile, feature overlap and candidate feature count. See the [full](results/ucsd/ucsd_results.json) and [reduced](results/ucsd/ucsd_results_no_feature_count.json) development runs.
+
+These labels are a proxy ("played a hidden game for a long time" vs. "does not
+own it"), not interest ratings. Pooled AUC also penalises the raw content score,
+whose scale differs between users; per-user NDCG@5 is the relevant ranking
+metric. The data dates from around 2017, so tags may differ from current
+SteamSpy tags.
+
+Please cite the dataset authors as listed on
+<https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data>.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Tests cover catalog creation, metadata persistence, repeat collection, enrichment
+resume, recommendation order, ranking metrics, invalid evaluation splits,
+reproducible candidate sampling, and completed rating export.
+
+## Optional live Steam recommendations
+
+The live collector uses Python's standard library and a Steam API key.
+
+```sh
 cp .env.example .env
 ```
 
@@ -93,18 +158,6 @@ Games with missing metadata cannot contribute to a content profile. If no played
 game has usable features, the content method reports an error. Both methods may
 return fewer than the requested number of games if too few candidates have
 positive scores.
-
-## Final recommendation evaluation
-
-The current experiment uses UCSD Steam libraries to train learned models and
-Steam reviews as the held-out recommendation signal. The test includes 100
-users whose target review was positive. For each user, the later-reviewed game
-is ranked among catalog games absent from that user's earlier review history
-(28 or 29 candidates). “Unreviewed” does not necessarily mean “unowned.” The
-protocol, results, significance analysis, and limitations are in
-[`docs/review_ranking.md`](docs/review_ranking.md). Run
-`python eval_review_ranking.py` to reproduce the ranking report after preparing
-the UCSD training file as described below.
 
 ## Optional original proposal: human-rating pilot
 
@@ -200,56 +253,3 @@ ratings, and no real metrics exist until it has run on collected labels. Aim
 for multiple independent participants in every split; a split with one test
 user has no useful population-level confidence interval. See
 [`docs/evaluation.md`](docs/evaluation.md) for collection and interpretation.
-
-## Extra training data: UCSD Steam libraries
-
-The UCSD Steam dataset (McAuley Lab) has full owned-game libraries with playtime
-for about 88,000 users. We use it for training only; it is an existing research
-dataset, so it is never used as the final test set.
-
-Download both files into `data/ucsd/` (ignored by Git):
-
-- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/australian_users_items.json.gz>
-- <https://mcauleylab.ucsd.edu/public_datasets/data/steam/steam_games.json.gz>
-
-```sh
-python build_ucsd_training.py
-pip install -r requirements.txt
-python train_ucsd.py
-python train_ucsd.py --drop feature_count --output results/ucsd/ucsd_results_no_feature_count.json
-```
-
-`build_ucsd_training.py` hides 20% of each user's played games (users with at
-least 5 played games that have tags). Hidden games played at least 10 hours are
-positives; unowned games, sampled in proportion to ownership, are negatives
-(2 per positive). Features are computed from the remaining history with the same
-formula as `recommend.py`: `content_score`, its within-user percentile
-`content_pct`, `feature_overlap`, `log_history_hours` and `feature_count`.
-Popularity is excluded. The output (`data/ucsd/ucsd_training.csv`) is
-deterministic for a given seed; its hash and counts are in
-`results/ucsd/ucsd_training.manifest.json`.
-
-`train_ucsd.py` splits users 70/15/15, tunes logistic regression (C) and a
-random forest (max depth) on validation AUC, refits on train+validation and
-evaluates the test users once. It reports ROC-AUC, AP, per-user NDCG@5 and
-bootstrap 95% intervals for per-user NDCG@5 differences. Results are in
-`results/ucsd/`.
-
-These labels are a proxy ("played a hidden game for a long time" vs. "does not
-own it"), not interest ratings. Pooled AUC also penalises the raw content score,
-whose scale differs between users; per-user NDCG@5 is the relevant ranking
-metric. The data dates from around 2017, so tags may differ from current
-SteamSpy tags.
-
-Please cite the dataset authors as listed on
-<https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data>.
-
-## Tests
-
-```sh
-python -m unittest discover -s tests -v
-```
-
-Tests cover catalog creation, metadata persistence, repeat collection, enrichment
-resume, recommendation order, ranking metrics, invalid evaluation splits,
-reproducible candidate sampling, and completed rating export.

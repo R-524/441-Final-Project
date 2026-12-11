@@ -1,5 +1,2 @@
-# The collection, recommendation and evaluation scripts use only the standard library.
-# train_ucsd.py needs:
-numpy
-pandas
-scikit-learn
+-r requirements-handoff.txt
+pandas==3.1.2
