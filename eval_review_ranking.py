@@ -27,7 +27,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from build_ucsd_training import percentiles
-from recommend import game_features, read_csv, score_games
+from recommend import game_features, read_csv, score_candidate_set
 from train_ucsd import per_user_ndcg, split_users
 
 ROOT = Path(__file__).resolve().parent
@@ -74,7 +74,7 @@ def train_on_ucsd(path: Path, seed: int) -> tuple[dict, dict]:
 def review_candidates() -> pd.DataFrame:
     catalog = read_csv(REVIEWS / "games_catalog.csv")
     features = {g["appid"]: set(game_features(g)) for g in catalog}
-    chart = {r["appid"]: 1 / int(r["rank"]) for r in read_csv(REVIEWS / "top_sellers.csv")}
+    sellers = read_csv(REVIEWS / "top_sellers.csv")
     rows = []
     for split in ("train", "validation", "holdout_test"):
         if not (SPLITS / split / "targets.csv").exists():
@@ -87,14 +87,16 @@ def review_candidates() -> pd.DataFrame:
                        for r in histories if r["user_id"] == target["user_id"]]
             seen = {r["appid"] for r in history}
             history_features = set().union(*(features[a] for a in seen))
-            content = score_games(history, catalog)
+            candidate_appids = [appid for appid in features if appid not in seen]
+            content = score_candidate_set(history, catalog, sellers, candidate_appids, "content")
+            popularity = score_candidate_set(history, catalog, sellers, candidate_appids, "popularity")
             user_rows = [{
                 "user_id": target["user_id"], "split": split, "appid": appid,
                 "relevant": int(appid == target["appid"]),
-                "content": content[appid], "popularity": chart.get(appid, 0.0),
-                "feature_overlap": len(history_features & feats) / len(feats),
-                "feature_count": math.log1p(len(feats)),
-            } for appid, feats in features.items() if appid not in seen]
+                "content": content[appid], "popularity": popularity[appid],
+                "feature_overlap": len(history_features & features[appid]) / len(features[appid]),
+                "feature_count": math.log1p(len(features[appid])),
+            } for appid in candidate_appids]
             for row, pct in zip(user_rows, percentiles([r["content"] for r in user_rows])):
                 row["content_pct"] = pct
             rows.extend(user_rows)

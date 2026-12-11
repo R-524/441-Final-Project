@@ -8,7 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
-from recommend import game_features, popularity_scores, read_csv, score_games
+from recommend import game_features, read_csv, score_candidate_set
 
 ROOT = Path(__file__).resolve().parent
 
@@ -66,7 +66,6 @@ def evaluate(
     if not judgments:
         raise ValueError(f"No labels for split {split!r}.")
 
-    popular = popularity_scores(sellers)
     results = {"content": [], "popularity": []}
     recommended = {method: set() for method in results}
     candidate_pool = set()
@@ -80,12 +79,16 @@ def evaluate(
             raise ValueError("A rated candidate is missing from the catalog.")
         if set(ratings) & {row["appid"] for row in history}:
             raise ValueError("Rated candidates must be unowned games, not games in the input history.")
-        content = score_games(history, games)
         candidate_pool.update(ratings)
         no_relevant += int(not any(ratings.values()))
         played = {row["appid"] for row in history if float(row["playtime_forever"] or 0) > 0}
         coverage.append(sum(bool(game_features(catalog.get(appid, {}))) for appid in played) / len(played))
-        for method, scores in (("content", content), ("popularity", popular)):
+        candidate_ids = list(ratings)
+        method_scores = {
+            method: score_candidate_set(history, games, sellers, candidate_ids, method)
+            for method in ("content", "popularity")
+        }
+        for method, scores in method_scores.items():
             # Include zero-score and unranked items so every model sees the same pool.
             ranked = sorted(ratings, key=lambda appid: (-scores.get(appid, 0.0), appid))
             results[method].append(ranking_metrics([ratings[appid] for appid in ranked], k))

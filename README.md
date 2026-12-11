@@ -2,8 +2,10 @@
 
 Collect a consenting Steam user's library, build a profile from their playtime
 and game tags, and recommend games they do not own. The project includes two
-fixed baselines (content and Steam Top Sellers) and a learned three-class
-softmax logistic ranker trained on human interest ratings.
+fixed baselines (content and Steam Top Sellers) and learned Logistic Regression
+and Random Forest models trained on UCSD Steam library data. The final offline
+recommendation evaluation uses the held-out Steam review protocol described in
+[`docs/review_ranking.md`](docs/review_ranking.md).
 
 ## Setup
 
@@ -82,12 +84,32 @@ in score order. The Top Sellers rank is shown as context; it does not reorder
 content recommendations. Popularity ranks unowned catalog entries by the saved
 chart position. Both methods break equal scores by AppID.
 
+The content CLI prints up to three shared genres/tags with the strongest
+user-profile weights as a short explanation. The final offline test ranks both
+content and popularity on the same per-user candidate set; candidates with no
+content match or no saved chart rank receive score zero.
+
 Games with missing metadata cannot contribute to a content profile. If no played
 game has usable features, the content method reports an error. Both methods may
 return fewer than the requested number of games if too few candidates have
 positive scores.
 
-## Prepare a rating pilot
+## Final recommendation evaluation
+
+The current experiment uses UCSD Steam libraries to train learned models and
+Steam reviews as the held-out recommendation signal. The test includes 100
+users whose target review was positive. For each user, the later-reviewed game
+is ranked among catalog games absent from that user's earlier review history
+(28 or 29 candidates). “Unreviewed” does not necessarily mean “unowned.” The
+protocol, results, significance analysis, and limitations are in
+[`docs/review_ranking.md`](docs/review_ranking.md). Run
+`python eval_review_ranking.py` to reproduce the ranking report after preparing
+the UCSD training file as described below.
+
+## Optional original proposal: human-rating pilot
+
+This workflow was developed for the original 0/1/2 interest-rating proposal;
+it is not the final evaluation protocol used in the report.
 
 Collect enough games for 30 unowned candidates with usable metadata, then create
 a session. Stop other collectors before preparing the snapshot.
@@ -121,7 +143,7 @@ files. A pilot uses the `train` split; its metrics are development checks, not a
 independent test result. See [the pilot record](docs/pilot.md) for what has actually
 been verified and what still needs participant feedback.
 
-## Evaluate
+## Optional human-rating evaluator
 
 First check the evaluator without credentials or network access:
 
@@ -150,7 +172,7 @@ mean per-user NDCG@k, Precision@k, and judged-pool coverage. Zero-score candidat
 remain in the evaluation pool. These are point estimates; confidence intervals
 and learned-model comparisons are future work. Do not tune methods on test labels.
 
-## Train a learned model and evaluate once on held-out users
+## Optional model trained on human interest ratings
 
 Create one rating session for each consenting participant, assigning that
 participant to exactly one split before collecting labels. Complete and export

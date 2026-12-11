@@ -18,6 +18,7 @@ import json
 import math
 import random
 from collections import Counter, defaultdict
+from itertools import accumulate
 from pathlib import Path
 
 from recommend import game_features
@@ -60,24 +61,31 @@ def percentiles(values: list[float]) -> list[float]:
 
 
 def build(users_path: Path, games_path: Path, args) -> tuple[list[dict], dict]:
+    print("Loading game metadata...", flush=True)
     catalog = load_catalog(games_path)
     frequency = Counter(f for feats in catalog.values() for f in feats)
     idf = {f: 1 / math.log1p(c + 1) for f, c in frequency.items()}
 
     libraries = {}
-    for u in read_records(users_path):
+    print(f"Loaded {len(catalog):,} games. Reading user libraries...", flush=True)
+    for count, u in enumerate(read_records(users_path), 1):
         libraries.setdefault(str(u["user_id"]), {
             str(i["item_id"]): float(i.get("playtime_forever") or 0) / 60
             for i in u.get("items") or [] if str(i["item_id"]) in catalog})
+        if count % 5000 == 0:
+            print(f"Read {count:,} library records.", flush=True)
     users = sorted(libraries.items())
     owners = Counter(a for _, items in users for a in items)
     pool = sorted(catalog)
-    weights = [owners.get(a, 0) + 1 for a in pool] if args.negatives == "popular" else None
+    cumulative = list(accumulate(owners[a] + 1 for a in pool)) if args.negatives == "popular" else None
 
     rng = random.Random(args.seed)
     rng.shuffle(users)
     rows, stats = [], Counter()
-    for user_id, items in users:
+    print(f"Building training rows for up to {len(users):,} libraries...", flush=True)
+    for position, (user_id, items) in enumerate(users, 1):
+        if position % 5000 == 0:
+            print(f"Processing library {position:,}/{len(users):,}, {len(rows):,} rows so far.", flush=True)
         if args.max_users and stats["users"] >= args.max_users:
             break
         played = sorted(a for a, h in items.items() if h > 0)
@@ -102,7 +110,7 @@ def build(users_path: Path, games_path: Path, args) -> tuple[list[dict], dict]:
         negatives, need, tries = [], len(positives) * args.neg_per_pos, 0
         while len(negatives) < need and tries < need * 50:
             tries += 1
-            appid = rng.choices(pool, weights)[0] if weights else rng.choice(pool)
+            appid = rng.choices(pool, cum_weights=cumulative)[0] if cumulative is not None else rng.choice(pool)
             if appid not in items and appid not in negatives:
                 negatives.append(appid)
 
@@ -145,6 +153,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rows, stats = build(args.users, args.games, args)
+    print(f"Writing {len(rows):,} rows to {args.output}...", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)

@@ -65,6 +65,7 @@ def main() -> None:
     parser.add_argument("--drop", nargs="*", default=[], help="features to leave out (ablation)")
     args = parser.parse_args()
 
+    print(f"Loading training rows from {args.data}...", flush=True)
     df = pd.read_csv(args.data, dtype={"user_id": str, "appid": str})
     df["split"] = split_users(df, args.seed)
     feats = [f for f in FEATURES if f not in args.drop]
@@ -72,10 +73,12 @@ def main() -> None:
 
     lr_grid, rf_grid = {}, {}
     for c in (0.01, 0.1, 1.0, 10.0):
+        print(f"Fitting logistic regression (C={c})...", flush=True)
         model = make_pipeline(StandardScaler(), LogisticRegression(C=c, max_iter=1000))
         model.fit(train[feats], train.label)
         lr_grid[c] = roc_auc_score(val.label, model.predict_proba(val[feats])[:, 1])
     for depth in (4, 8, 12, 16):
+        print(f"Fitting random forest (max_depth={depth})...", flush=True)
         model = RandomForestClassifier(n_estimators=100, max_depth=depth, min_samples_leaf=20,
                                        n_jobs=-1, random_state=args.seed)
         model.fit(train[feats], train.label)
@@ -83,6 +86,7 @@ def main() -> None:
     best_c, best_depth = max(lr_grid, key=lr_grid.get), max(rf_grid, key=rf_grid.get)
 
     trainval = pd.concat([train, val])
+    print("Refitting the selected models on training and validation users...", flush=True)
     lr = make_pipeline(StandardScaler(), LogisticRegression(C=best_c, max_iter=1000)).fit(trainval[feats], trainval.label)
     rf = RandomForestClassifier(n_estimators=100, max_depth=best_depth, min_samples_leaf=20,
                                 n_jobs=-1, random_state=args.seed).fit(trainval[feats], trainval.label)
@@ -94,6 +98,7 @@ def main() -> None:
         "logistic_regression": lr.predict_proba(test[feats])[:, 1],
         "random_forest": rf.predict_proba(test[feats])[:, 1],
     }
+    print("Computing UCSD development metrics...", flush=True)
     results = {name: evaluate(test, s, args.k) for name, s in scores.items()}
     ndcg = {name: per_user_ndcg(test, s, args.k) for name, s in scores.items()}
     comparisons = {
