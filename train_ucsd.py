@@ -33,15 +33,17 @@ def split_users(df: pd.DataFrame, seed: int) -> pd.Series:
 def per_user_ndcg(df: pd.DataFrame, score: np.ndarray, k: int = 5) -> pd.Series:
     frame = df[["user_id", "label"]].assign(score=score)
 
-    def ndcg(group):
-        order = group.sort_values("score", ascending=False, kind="mergesort").label.to_numpy()
-        discounts = 1 / np.log2(np.arange(2, k + 2))
-        dcg = (order[:k] * discounts[: len(order[:k])]).sum()
-        ideal = np.sort(group.label.to_numpy())[::-1][:k]
-        idcg = (ideal * discounts[: len(ideal)]).sum()
-        return dcg / idcg if idcg else 0.0
+    # A tied score block contributes its mean relevance at every occupied rank.
+    frame["expected_gain"] = frame.groupby(["user_id", "score"]).label.transform("mean")
 
-    return frame.groupby("user_id").apply(ndcg, include_groups=False)
+    def discounted_sum(ranked, gain):
+        positions = ranked.groupby("user_id").cumcount()
+        discounts = np.where(positions < k, 1 / np.log2(positions + 2), 0)
+        return (ranked[gain] * discounts).groupby(ranked.user_id).sum()
+
+    dcg = discounted_sum(frame.sort_values("score", ascending=False), "expected_gain")
+    ideal = discounted_sum(frame.sort_values("label", ascending=False), "label")
+    return dcg.div(ideal.where(ideal > 0)).fillna(0)
 
 
 def bootstrap_diff(a: pd.Series, b: pd.Series, seed: int, reps: int = 2000):
