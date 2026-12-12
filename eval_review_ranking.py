@@ -181,6 +181,8 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "results.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     per_user.drop(columns="user_id").to_csv(args.output_dir / "per_user.csv", index=False)
+    cands[["user_id", "split", "appid", "relevant", *FEATURES]].to_csv(
+        args.output_dir / "test_candidates.csv", index=False)
 
     for name, result in report["results"].items():
         print(f"\n== {name} ({result['users']} users)")
