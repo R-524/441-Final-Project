@@ -20,6 +20,8 @@ Outputs: `results/review_ranking/` and `results/review_holdout/`.
   catalog game the user has not reviewed: 29 candidates for 96 users, 28 for 4.
 - Each method ranks the candidates from the user's earlier reviews. There is one
   relevant game per user. Ties are scored by their expected rank.
+- The full test set (2,896 rows: user, split, candidate game, `relevant`, model
+  features) is saved in `results/review_ranking/test_candidates.csv`.
 
 ## Methods
 
