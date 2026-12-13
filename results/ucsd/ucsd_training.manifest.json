@@ -2,7 +2,7 @@
   "settings": {
     "users": "data/ucsd/australian_users_items.json.gz",
     "games": "data/ucsd/steam_games.json.gz",
-    "output": "data/ucsd/ucsd_training.csv",
+    "output": "data/ucsd/ucsd_training.csv.gz",
     "manifest": "results/ucsd/ucsd_training.manifest.json",
     "min_played": "5",
     "target_fraction": "0.2",

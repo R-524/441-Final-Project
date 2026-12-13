@@ -8,7 +8,7 @@ report results separately for the 15 positive holdout users. User
 overlap between the UCSD and Steam datasets cannot be verified.
 
 ```sh
-python build_ucsd_training.py      # once, see README
+python build_ucsd_training.py      # optional, training rows are committed
 python eval_review_ranking.py
 python eval_review_holdout.py      # original review task, holdout only
 ```

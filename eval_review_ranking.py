@@ -131,7 +131,7 @@ def compare(a: pd.Series, b: pd.Series, seed: int, reps: int = 5000) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ucsd", type=Path, default=ROOT / "data" / "ucsd" / "ucsd_training.csv")
+    parser.add_argument("--ucsd", type=Path, default=ROOT / "data" / "ucsd" / "ucsd_training.csv.gz")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "results" / "review_ranking")
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
