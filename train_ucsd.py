@@ -60,7 +60,7 @@ def evaluate(df, score, k):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=Path("data/ucsd/ucsd_training.csv"))
+    parser.add_argument("--data", type=Path, default=Path("data/ucsd/ucsd_training.csv.gz"))
     parser.add_argument("--output", type=Path, default=Path("results/ucsd/ucsd_results.json"))
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)

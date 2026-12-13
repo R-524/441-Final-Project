@@ -23,13 +23,16 @@ The UCSD Steam dataset (McAuley Lab) has full owned-game libraries with playtime
 for about 88,000 users. We use it for training only; it is an existing research
 dataset, so it is never used as the final test set.
 
-Download both files into `data/ucsd/` (ignored by Git):
+The generated training rows are committed as `data/ucsd/ucsd_training.csv.gz`
+(12 MB), so training and evaluation run right after cloning. To rebuild them,
+download both raw files into `data/ucsd/` (ignored by Git) and run
+`build_ucsd_training.py`:
 
 - <https://mcauleylab.ucsd.edu/public_datasets/data/steam/australian_users_items.json.gz>
 - <https://mcauleylab.ucsd.edu/public_datasets/data/steam/steam_games.json.gz>
 
 ```sh
-python build_ucsd_training.py
+python build_ucsd_training.py      # optional: rebuild from the raw downloads
 python eval_review_ranking.py
 python analyze_review_outcomes.py
 
@@ -44,7 +47,7 @@ positives; unowned games, sampled in proportion to ownership, are negatives
 (2 per positive). Features are computed from the remaining history with the same
 formula as `recommend.py`: `content_score`, its within-user percentile
 `content_pct`, `feature_overlap`, `log_history_hours` and `feature_count`.
-Popularity is excluded. The output (`data/ucsd/ucsd_training.csv`) is
+Popularity is excluded. The output (`data/ucsd/ucsd_training.csv.gz`) is
 deterministic for a given seed; its hash and counts are in
 `results/ucsd/ucsd_training.manifest.json`.
 

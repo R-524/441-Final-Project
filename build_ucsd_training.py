@@ -14,6 +14,7 @@ import bisect
 import csv
 import gzip
 import hashlib
+import io
 import json
 import math
 import random
@@ -141,7 +142,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--users", type=Path, default=Path("data/ucsd/australian_users_items.json.gz"))
     parser.add_argument("--games", type=Path, default=Path("data/ucsd/steam_games.json.gz"))
-    parser.add_argument("--output", type=Path, default=Path("data/ucsd/ucsd_training.csv"))
+    parser.add_argument("--output", type=Path, default=Path("data/ucsd/ucsd_training.csv.gz"))
     parser.add_argument("--manifest", type=Path, default=Path("results/ucsd/ucsd_training.manifest.json"))
     parser.add_argument("--min-played", type=int, default=5, help="minimum played games with metadata")
     parser.add_argument("--target-fraction", type=float, default=0.2)
@@ -155,12 +156,18 @@ def main() -> None:
     rows, stats = build(args.users, args.games, args)
     print(f"Writing {len(rows):,} rows to {args.output}...", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=FIELDS)
+    writer.writeheader()
+    writer.writerows(rows)
+    data = buffer.getvalue().encode("utf-8")
+    if args.output.suffix == ".gz":
+        with gzip.GzipFile(args.output, "wb", mtime=0) as handle:
+            handle.write(data)
+    else:
+        args.output.write_bytes(data)
     manifest = {"settings": {k: str(v) for k, v in vars(args).items()}, "stats": stats,
-                "sha256": hashlib.sha256(args.output.read_bytes()).hexdigest()}
+                "sha256": hashlib.sha256(data).hexdigest()}
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.write_text(json.dumps(manifest, indent=2))
     print(json.dumps(stats, indent=2))
