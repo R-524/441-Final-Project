@@ -1,8 +1,11 @@
 # Recommendation test from Steam reviews
 
 This test uses only data we collected (the Steam review splits in
-`data/steam_reviews/`). The learned models are trained and tuned on the UCSD
-Steam libraries only, so no review user is seen before testing.
+`data/steam_reviews/`). The final learned models are trained and tuned
+only on the UCSD Steam libraries. However, 85 of the 100 Steam review
+users were examined during preliminary development. We therefore also
+report results separately for the 15 positive holdout users. User
+overlap between the UCSD and Steam datasets cannot be verified.
 
 ```sh
 python build_ucsd_training.py      # once, see README
@@ -57,13 +60,13 @@ Paired NDCG@5 differences (user bootstrap 95% CI, Wilcoxon signed-rank p):
 | Content − random | +0.012 | [−0.033, +0.063] | 0.009 |
 
 No method is significantly better than popularity, and the learned models are
-not significantly better than the content rule. Logistic regression ranks the
-target exactly where the content rule does. The two tests disagree on the
+not significantly better than the content rule. Logistic regression achieves the same Hit@5 and
+NDCG@5 as the content rule, with a slightly different MRR. The two tests disagree on the
 comparisons with random, so neither of those is a firm result.
 
 ## Results: the 15 holdout users only
 
-The holdout was not used by anyone before this run.
+These 15 positive holdout users were not used during preliminary model development. They are included in the full 100-user evaluation.
 
 | Method | Hit@5 | NDCG@5 | MRR |
 | --- | ---: | ---: | ---: |

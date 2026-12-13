@@ -65,6 +65,37 @@ SteamSpy tags.
 Please cite the dataset authors as listed on
 <https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data>.
 
+## Reproducibility Verification
+
+On December 12, 2026, we reproduced the experiments from commit
+`9e31f9a` using Python 3.12 on macOS.
+
+- All 25 unit tests passed.
+- Steam data validation and the original review classification
+  holdout results were reproduced exactly.
+- The UCSD training dataset was rebuilt with 506,286 samples,
+  matching the original SHA-256 hash.
+- Final model hyperparameters and test-set metadata matched the
+  original results.
+- All 30 final ranking metrics matched within a numerical tolerance
+  of 1e-8, and the per-user evaluation CSV was identical.
+- UCSD development and feature ablation experiments were reproduced
+  with only minor numerical differences in Random Forest results.
+
+The original Steam development experiments were also reproduced
+successfully using commit `a2cd3a5`. The current development package
+manifest records an earlier hash of `recommend.py`, which causes
+an integrity check failure in `reproduce_development.py` on commit
+`9e31f9a`. The original commit passes all integrity and development
+reproduction checks.
+
+To reproduce the original development experiments without changing
+the manifest, use commit `a2cd3a5` from the Git history.
+
+The full raw Steam review cleaning process was not independently
+reproduced. This verification covers the packaged Steam data,
+UCSD data construction, model training, and evaluation.
+
 ## Tests
 
 ```sh
